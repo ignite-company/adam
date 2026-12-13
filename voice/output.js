@@ -19,12 +19,66 @@ export function splitSpeech(text, done = false) {
   return { parts: parts.filter(Boolean), rest: text }
 }
 
+
+export function inspectPCM(samples) {
+  if (!(samples instanceof Float32Array) || samples.length < 240) throw Error('The voice engine returned no playable audio.')
+  let peak=0, energy=0
+  for (const x of samples) {
+    if (!Number.isFinite(x)) throw Error('The voice engine returned invalid audio.')
+    peak=Math.max(peak,Math.abs(x));energy+=x*x
+  }
+  const rms=Math.sqrt(energy/samples.length)
+  if(peak<0.002||rms<0.0002)throw Error('The voice engine generated silence. Test the generated voice in Settings.')
+  return {peak,rms}
+}
+function wavURL(samples,rate) {
+  const b=new ArrayBuffer(44+samples.length*2),v=new DataView(b)
+  const tag=(offset,s)=>{for(let i=0;i<s.length;i++)v.setUint8(offset+i,s.charCodeAt(i))}
+  tag(0,'RIFF');v.setUint32(4,b.byteLength-8,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,samples.length*2,true)
+  for(let i=0;i<samples.length;i++)v.setInt16(44+i*2,Math.max(-32768,Math.min(32767,samples[i]*32767)),true)
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))
+}
+
 export class Output {
   model = new Model('speak')
   clips = new Map()
   sources = new Set()
   until = 0
   context = null
+  diagnostic = 'No generated audio yet.'
+  player = null
+  playerURL = null
+  playerCancel = null
+  preparePlayer() {
+    if(typeof Audio==='undefined') return
+    if(!this.player){this.player=new Audio();this.player.preload='auto';this.player.volume=1;this.player.muted=false;this.player.playsInline=true}
+    if(this.playerURL)URL.revokeObjectURL(this.playerURL)
+    this.playerURL=wavURL(new Float32Array(1600),16000)
+    this.player.src=this.playerURL
+    this.player.play().catch(()=>{})
+  }
+  async playMedia(buffer,signal,onStart) {
+    if(signal.aborted)return
+    if(!this.player)throw Error('Speaker player unavailable. Try Web Audio in Settings.')
+    const p=this.player
+    p.pause()
+    if(this.playerURL)URL.revokeObjectURL(this.playerURL)
+    this.playerURL=wavURL(buffer.getChannelData(0),buffer.sampleRate)
+    p.src=this.playerURL;p.volume=1;p.muted=false
+    await new Promise((resolve,reject)=>{
+      let started=false,done=false
+      const finish=(error)=>{if(done)return;done=true;clearTimeout(timer);p.onplaying=p.onended=p.onerror=null;signal.removeEventListener('abort',cancel);this.playerCancel=null;if(error)reject(error);else resolve()}
+      const cancel=()=>{p.pause();finish()}
+      let timer=setTimeout(()=>{p.pause();finish(Error('Speaker playback did not start. Try Web Audio or check your audio output.'))},8000)
+      this.playerCancel=cancel
+      p.onplaying=()=>{if(started||done)return;started=true;clearTimeout(timer);this.diagnostic+=' · Media playback started';onStart();timer=setTimeout(()=>{p.pause();finish(Error('Speaker playback timed out.'))},10000+1000*buffer.duration)}
+      p.onended=()=>finish()
+      p.onerror=()=>finish(Error('Speaker could not play the generated audio.'))
+      signal.addEventListener('abort',cancel,{once:true})
+      if(signal.aborted)return cancel()
+      p.play().catch(()=>finish(Error('Browser blocked speaker playback. Try Web Audio in Settings.')))
+    })
+  }
 
   unlock() {
     if (!this.context || this.context.state === 'closed') {
@@ -83,9 +137,12 @@ export class Output {
     this.sources.clear()
     this.until = 0
     this.cancelDevice?.()
+    this.playerCancel?.()
+    if(this.player){this.player.pause();this.player.removeAttribute('src');this.player.load()}
+    if(this.playerURL){URL.revokeObjectURL(this.playerURL);this.playerURL=null}
   }
 
-  async schedule({ text, clip, voice, pace, device, signal, onStart }) {
+  async schedule({ text, clip, voice, pace, device, signal, onStart, playback = 'webaudio' }) {
     if (signal.aborted) return
     if (voice === 'system') return this.deviceSpeech(text, device, pace, signal, onStart)
     const ctx = this.context
@@ -96,11 +153,17 @@ export class Output {
       if (!clean.trim()) return
       const { samples, rate } = await this.model.run({ text: clean, voice, pace })
       if (signal.aborted) return
+      const stats=inspectPCM(samples)
+      if(!Number.isFinite(rate)||rate<8000||rate>96000)throw Error('Invalid generated audio sample rate.')
+      this.diagnostic='Neural audio: '+(samples.length/rate).toFixed(1)+' s, RMS '+stats.rms.toFixed(4)
       buffer = ctx.createBuffer(1, samples.length, rate)
       buffer.copyToChannel(samples, 0)
     }
     if (signal.aborted) return
-    if (ctx.state !== 'running') throw Error('Audio paused. Tap replay in History to resume.')
+    if (playback === 'speaker') return this.playMedia(buffer,signal,onStart)
+    if (ctx.state !== 'running') {await ctx.resume();if(ctx.state!=='running')throw Error('Audio paused. Tap replay in History to resume.')}
+    if(signal.aborted)return
+    this.diagnostic+=' · Web Audio '+ctx.state
     const s = ctx.createBufferSource()
     s.buffer = buffer
     s.playbackRate.value = clip && voice === 'am_michael' ? pace : 1
