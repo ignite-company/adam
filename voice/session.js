@@ -69,6 +69,7 @@ export class Session {
       if (microphone) route('play-and-record')
       if (microphone || options.audible) {
         const audio = this.output.unlock()
+        if(options.audible&&options.playback==='speaker')this.output.preparePlayer()
         const context = this.output.context
         const init = []
         if (microphone) {
