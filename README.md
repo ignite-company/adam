@@ -11,3 +11,6 @@ Tap mic, allow browser speech, wait for LISTENING, speak. Auto-send and Keep tal
 
 ## Voice Lab 03
 Tap Enable audio first (explicit browser audio activation). Hear the test phrase, then tap mic. A system voice selector and playback status diagnose voice loading or silent failures. If system playback is blocked, select Settings > Voice engine > Local AI voice (Kokoro), close Settings, tap Enable audio, and approve the download. Local voice uses pinned kokoro-js 1.2.1, quantized WASM inference on the device, Web Audio playback, and a manual audio-player fallback. No paid calls. Real device testing remains required. Scripted demo is still distinct from generated local AI replies and live business memory.
+
+## Voice Lab 04
+Natural AI voice is the default (consent required for download), with six male voice choices and a preview, adjustable speaking pace, and optional full-precision weights. Preferences are stored on device; microphone and audio permission still require user interaction. Device speech is the explicit fallback. First model download and latency depend on device; no paid API. No claim of identical quality to a hosted realtime voice model.
