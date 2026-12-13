@@ -8,3 +8,6 @@ Scripted demo is the default. Optional experimental WebGPU local AI downloads pu
 
 ## Voice Lab 02
 Tap mic, allow browser speech, wait for LISTENING, speak. Auto-send and Keep talking default on; Stop ends the session. Replay reply / test voice checks output. If browser recognition aborts, choose Settings > Microphone method > Local recording. This optional path records audio locally, uses voice activity detection or tap to finish, then transcribes with a downloaded quantized Whisper Tiny English model via pinned Transformers.js runtime. Model inference and audio handling need real-device testing. No paid fallback. Browser/system speech may use provider services with consent. Do not enter private business data.
+
+## Voice Lab 03
+Tap Enable audio first (explicit browser audio activation). Hear the test phrase, then tap mic. A system voice selector and playback status diagnose voice loading or silent failures. If system playback is blocked, select Settings > Voice engine > Local AI voice (Kokoro), close Settings, tap Enable audio, and approve the download. Local voice uses pinned kokoro-js 1.2.1, quantized WASM inference on the device, Web Audio playback, and a manual audio-player fallback. No paid calls. Real device testing remains required. Scripted demo is still distinct from generated local AI replies and live business memory.
