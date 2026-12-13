@@ -63,7 +63,8 @@ function options() {
     pause: +$('pause').value,
     method: connected ? 'local' : $('method').value,
     follow: $('follow').checked,
-    interrupt: $('interrupt').checked,
+    interrupt: connected ? $('live-barge').checked : $('interrupt').checked,
+    playback: connected ? $('live-playback').value : 'webaudio',
     audible,
   }
 }
@@ -264,6 +265,7 @@ for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.c
 function open(id) {
   keyboard(false)
   session.stop()
+  if(id==='options'&&$('live-audio-diagnostic'))$('live-audio-diagnostic').textContent=session.output.diagnostic
   $(id).showModal()
 }
 $('settings').onclick = () => open('options')
@@ -366,13 +368,16 @@ const num = n => n == null ? 'not recorded' : new Intl.NumberFormat('en-US').for
 const day = s => !s ? 'date unavailable' : new Date(s.length===10?s+'T12:00:00Z':s).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/New_York'})
 function recordedAnswer(input, c) {
   const q = input.toLowerCase(), f=c.forecast, a=c.ads, o=c.outbound, d=c.delivery, cash=c.collection
+  const greeting=q.trim().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()
+  if(/^(?:(?:hey|hi|hello|good morning|good evening|good afternoon)(?: adam)?(?: how are you(?: doing)?| how s it going)?|(?:adam )?how are you(?: doing)?|how s it going)(?: adam)?$/.test(greeting))return 'I am here, Asher, and ready to work with you. What is on your mind?'
+  if(/^(?:thanks|thank you|appreciate it)(?: adam)?$/.test(greeting))return 'Of course, Asher. What else is on your mind?'
   if (/forecast|projection|projected|on track|hit (our|my|the) goal|target gap|end of (the )?month/.test(q)) {
     if (!f) return 'There is no forecast configured for this month.'
     return 'The current model projects '+usd(f.projected_new_sales_usd)+' in new sales, including '+usd(f.projected_ad_sales_usd)+' from ads and '+usd(f.projected_outbound_sales_usd)+' from outbound. The remaining collection target is '+usd(f.remaining_target_before_forecast_usd)+'. These are modeled sales, not guaranteed cash. The inputs include assumed conversion rates.'
   }
   if (/cash|collect(ed|ions)?|revenue|payment|how much.*made|goal|target/.test(q)) {
     if (!cash) return 'No successful payment records were found for this month. That does not establish that no money was collected.'
-    return 'The payment ledger records '+usd(cash.recorded_gross_payments_usd)+' in gross payments this month across '+num(cash.payment_records)+' payments. The latest recorded payment was '+day(cash.latest_payment_at)+'. '+(f?'Our target is '+usd(f.cash_target_usd)+', leaving '+usd(f.remaining_target_before_forecast_usd)+'. ':'')+'This is the recorded ledger, not a bank-reconciled cash balance.'
+    return 'Asher, our ledger shows '+usd(cash.recorded_gross_payments_usd)+' in gross payments so far this month. '+(f?'That leaves '+usd(f.remaining_target_before_forecast_usd)+' to reach our '+usd(f.cash_target_usd)+' target. ':'')+'These are recorded payments, not bank reconciled.'
   }
   if (/advertis|facebook|meta|\bcpl\b|ad spend|\bads\b|cost per lead/.test(q)) {
     if (!a?.latest_date) return 'I do not have recorded ad data for the last thirty days.'
@@ -464,8 +469,12 @@ class LiveAssistant {
 }
 const ownerSection=document.createElement('section')
 ownerSection.setAttribute('aria-label','Live intelligence')
-ownerSection.innerHTML='<h3>Live intelligence</h3><p id="owner-status" role="status">Locked. Sign in with your separately provisioned owner account.</p><form id="owner-login" style="display:grid;gap:10px;border:0;border-radius:0;padding:0;background:none"><label for="owner-email">Owner email</label><input id="owner-email" name="email" type="email" autocomplete="username" required maxlength="254" style="border:1px solid #ffffff26;border-radius:12px;padding:12px;width:100%"><label for="owner-password">Password</label><input id="owner-password" name="password" type="password" autocomplete="current-password" required style="border:1px solid #ffffff26;border-radius:12px;padding:12px;width:100%"><button id="owner-submit" class="primary" type="submit">Connect privately</button></form><button class="wide" id="owner-logout" hidden>Disconnect and clear live conversation</button><button class="wide" id="owner-reasoning" hidden>Enable local reasoning</button><p>Recorded answers are read directly from the existing database. No cloud AI is used. Private conversation history stays in memory only; reload clears it. Live voice uses on-device recognition and neural speech. Optional local reasoning downloads a model and processes bounded records on this device.</p>'
+ownerSection.innerHTML='<h3>Live intelligence</h3><p id="owner-status" role="status">Locked. Sign in with your separately provisioned owner account.</p><form id="owner-login" style="display:grid;gap:10px;border:0;border-radius:0;padding:0;background:none"><label for="owner-email">Owner email</label><input id="owner-email" name="email" type="email" autocomplete="username" required maxlength="254" style="border:1px solid #ffffff26;border-radius:12px;padding:12px;width:100%"><label for="owner-password">Password</label><input id="owner-password" name="password" type="password" autocomplete="current-password" required style="border:1px solid #ffffff26;border-radius:12px;padding:12px;width:100%"><button id="owner-submit" class="primary" type="submit">Connect privately</button></form><button class="wide" id="owner-logout" hidden>Disconnect and clear live conversation</button><button class="wide" id="owner-reasoning" hidden>Enable local reasoning</button><label>Live speaker output<select id="live-playback"><option value="speaker" selected>Speaker compatibility</option><option value="webaudio">Web Audio</option></select></label><label>Live voice interruption<input id="live-barge" type="checkbox"></label><button class="wide" id="generated-test" type="button">Test generated voice</button><p id="live-audio-diagnostic" role="status">No generated audio yet.</p><p>Recorded answers are read directly from the existing database. No cloud AI is used. Private conversation history stays in memory only; reload clears it. Live voice uses on-device recognition and neural speech. Optional local reasoning downloads a model and processes bounded records on this device.</p>'
 $('options').insertBefore(ownerSection,$('options').querySelector('details'))
+$('generated-test').onclick=()=>{
+  $('options').close()
+  start({preview:true,replay:{content:'Hello, Asher. This is a newly generated voice test. I am ready to talk.'}})
+}
 const originalDisclosure=$('options').querySelector('p')
 const setupDescription=$('setup').querySelectorAll('p')[1]
 let live=null
@@ -478,7 +487,7 @@ function connectedUI(connected) {
   $('mode').textContent=connected?'Live · Read only':'Voice preview'
   if(originalDisclosure)originalDisclosure.textContent=connected?'Owner connected. Read-only recorded answers. Live voice is processed on device.':'Preview replies are scripted. Use sample information only. No live records or account are connected.'
   if(setupDescription)setupDescription.textContent=connected?'Ask about recorded business performance. Live conversation is read-only.':'Try “Let’s practice a sales call.” Use sample information only. No private records are connected.'
-  if(connected){$('method').value='local';if($('voice').value==='system')$('voice').value='am_michael';updateOptions()}
+  if(connected){audible=true;icon($('sound'),'volume');title($('sound'),'Mute replies');$('method').value='local';if($('voice').value==='system')$('voice').value='am_michael';updateOptions()}
 }
 $('owner-login').onsubmit=async e=>{
   e.preventDefault()
