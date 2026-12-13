@@ -213,6 +213,7 @@ function start({ mic = false, text = '', replay = null, preview = false } = {}) 
   $('allow').textContent = mic ? 'Start listening' : 'Continue'
   $('quickStart').hidden = !(
     mic &&
+    !(session.ai instanceof LiveAssistant) &&
     config.method === 'local' &&
     (window.SpeechRecognition || window.webkitSpeechRecognition)
   )
@@ -373,11 +374,11 @@ function recordedAnswer(input, c) {
     if (!cash) return 'No successful payment records were found for this month. That does not establish that no money was collected.'
     return 'The payment ledger records '+usd(cash.recorded_gross_payments_usd)+' in gross payments this month across '+num(cash.payment_records)+' payments. The latest recorded payment was '+day(cash.latest_payment_at)+'. '+(f?'Our target is '+usd(f.cash_target_usd)+', leaving '+usd(f.remaining_target_before_forecast_usd)+'. ':'')+'This is the recorded ledger, not a bank-reconciled cash balance.'
   }
-  if (/advertis|facebook|meta|\\bcpl\\b|ad spend|\\bads\\b|cost per lead/.test(q)) {
+  if (/advertis|facebook|meta|\bcpl\b|ad spend|\bads\b|cost per lead/.test(q)) {
     if (!a?.latest_date) return 'I do not have recorded ad data for the last thirty days.'
     return 'Over the last thirty days, the imported advertising records show '+usd(a.spend)+' in spend and '+num(a.leads)+' leads, at '+usd(a.cpl)+' per lead. The latest data is '+day(a.latest_date)+'. This is imported data, not a live Meta Ads Manager feed.'
   }
-  if (/cold call|outbound|\\bdials\\b|call sprint/.test(q)) {
+  if (/cold call|outbound|\bdials\b|call sprint/.test(q)) {
     if (!o?.latest_date) return 'No outbound metrics are recorded in the last thirty days.'
     return 'The daily outbound tracker records '+num(o.calls)+' calls, '+num(o.conversations)+' conversations and '+num(o.bookings)+' booked meetings in the last thirty days. Its latest entry is '+day(o.latest_date)+'. This tracker is incomplete and does not include every call sprint, so I would not infer your actual productivity from it.'
   }
