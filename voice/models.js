@@ -7,8 +7,10 @@ export class Model {
     this.id = 0
   }
   start() {
-    const worker = this.worker = new Worker(new URL('./inference.js',import.meta.url),{type:'module'})
-    worker.onmessage = ({data}) => {
+    const worker = (this.worker = new Worker(new URL('./inference.js', import.meta.url), {
+      type: 'module',
+    }))
+    worker.onmessage = ({ data }) => {
       const job = this.jobs.get(data.id)
       if (!job) return
       if ('progress' in data) return job.progress?.(data.progress)
@@ -25,8 +27,9 @@ export class Model {
     worker.onerror = () => this.stop()
   }
   message() {
-    return this.kind === 'listen' ? 'Whisper couldn’t start. Check your connection or choose Browser speech in Settings.' :
-      'Voice generation failed. Check your connection or try Device voice in Settings.'
+    return this.kind === 'listen'
+      ? 'Whisper couldn’t start. Check your connection or choose Browser speech in Settings.'
+      : 'Voice generation failed. Check your connection or try Device voice in Settings.'
   }
   stop() {
     this.worker?.terminate()
@@ -38,13 +41,16 @@ export class Model {
     }
     this.jobs.clear()
   }
-  run(input,progress) {
+  run(input, progress) {
     if (!this.worker) this.start()
-    const id=++this.id
-    return new Promise((resolve,reject)=>{
-      const timer = setTimeout(()=>this.stop(),this.ready?45000:180000)
-      this.jobs.set(id,{resolve,reject,progress,timer})
-      this.worker.postMessage({id,kind:this.kind,input},input instanceof Float32Array?[input.buffer]:[])
+    const id = ++this.id
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => this.stop(), this.ready ? 45000 : 180000)
+      this.jobs.set(id, { resolve, reject, progress, timer })
+      this.worker.postMessage(
+        { id, kind: this.kind, input },
+        input instanceof Float32Array ? [input.buffer] : [],
+      )
     })
   }
 }

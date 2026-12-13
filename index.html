@@ -1,95 +1,197 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-  <meta name="theme-color" content="#050506">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>ADAM</title>
-  <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="icon" href="/icon.svg">
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/app.js"></script>
-</head>
-<body>
-  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
-    <symbol id="history" viewBox="0 0 24 24"><path d="M3 4v5h5M3.4 9A9 9 0 1 1 3 15m9-8v5l3.5 2.2"/></symbol>
-    <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h9m5 0h4M3 17h4m5 0h9"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></symbol>
-    <symbol id="keys" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M5.5 9h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M5.5 12h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M8.5 15.3h7"/></symbol>
-    <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q5.8 6 0 12"/></symbol>
-    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
-    <symbol id="microphone" viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10v1.5a7 7 0 0 0 14 0V10M12 19v3"/></symbol>
-    <symbol id="stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
-    <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
-    <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
-  </svg>
-  <header>
-    <div class="brand"><img src="icon.svg" alt="">ADAM</div>
-    <nav>
-      <button id="log" aria-label="Conversation history" title="Conversation history"><svg><use href="#history"/></svg></button>
-      <button id="settings" aria-label="Settings" title="Settings"><svg><use href="#tune"/></svg></button>
-    </nav>
-  </header>
-  <main>
-    <div class="stage">
-      <canvas id="field" aria-hidden="true"></canvas>
-      <button id="orb" aria-label="Start conversation" tabindex="-1"></button>
-    </div>
-    <section id="caption" aria-live="polite" aria-atomic="true">
-      <h1 id="headline">Welcome back.</h1>
-      <p id="hint">Tap the mic to start a conversation</p>
-    </section>
-    <div id="dock">
-      <div id="controls">
-        <button id="type" aria-label="Type a message" title="Type a message"><svg><use href="#keys"/></svg></button>
-        <button id="mic" aria-label="Start conversation"><svg><use href="#microphone"/></svg></button>
-        <button id="sound" aria-label="Mute replies" title="Mute replies"><svg><use href="#volume"/></svg></button>
-        <button hidden id="end" title="End conversation" aria-label="End conversation"><svg><use href="#x"/></svg></button>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#050506" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>ADAM</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="history" viewBox="0 0 24 24">
+        <path d="M3 4v5h5M3.4 9A9 9 0 1 1 3 15m9-8v5l3.5 2.2" />
+      </symbol>
+      <symbol id="tune" viewBox="0 0 24 24">
+        <path d="M3 7h9m5 0h4M3 17h4m5 0h9" />
+        <circle cx="14.5" cy="7" r="2.5" />
+        <circle cx="9.5" cy="17" r="2.5" />
+      </symbol>
+      <symbol id="keys" viewBox="0 0 24 24">
+        <rect x="1.5" y="5" width="21" height="14" rx="3" />
+        <path
+          d="M5.5 9h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M5.5 12h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M8.5 15.3h7"
+        />
+      </symbol>
+      <symbol id="volume" viewBox="0 0 24 24">
+        <path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q5.8 6 0 12" />
+      </symbol>
+      <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5" /></symbol>
+      <symbol id="microphone" viewBox="0 0 24 24">
+        <rect x="8.5" y="2" width="7" height="13" rx="3.5" />
+        <path d="M5 10v1.5a7 7 0 0 0 14 0V10M12 19v3" />
+      </symbol>
+      <symbol id="stop" viewBox="0 0 24 24">
+        <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" />
+      </symbol>
+      <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7" /></symbol>
+    </svg>
+    <header>
+      <div class="brand"><img src="icon.svg" alt="" />ADAM</div>
+      <nav>
+        <button id="log" aria-label="Conversation history" title="Conversation history">
+          <svg><use href="#history" /></svg>
+        </button>
+        <button id="settings" aria-label="Settings" title="Settings">
+          <svg><use href="#tune" /></svg>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <div class="stage">
+        <canvas id="field" aria-hidden="true"></canvas>
+        <button id="orb" aria-label="Start conversation" tabindex="-1"></button>
       </div>
-      <form hidden id="composer">
-        <button type="button" id="dismiss" aria-label="Close keyboard"><svg><use href="#x"/></svg></button>
-        <input id="input" placeholder="Ask ADAM…" aria-label="Message" maxlength="1600" autocomplete="off" required>
-        <button id="send" aria-label="Send message"><svg><use href="#arrow"/></svg></button>
-      </form>
-    </div>
-    <div id="mode">Voice preview</div>
-  </main>
-  <dialog id="setup" aria-labelledby="setupTitle">
-    <div class="row"><h2 id="setupTitle">Talk to ADAM</h2><button data-close aria-label="Close"><svg><use href="#x"/></svg></button></div>
-    <p id="disclosure"></p>
-    <p>Try “Let's practice a sales call.” Use sample information only. No private records are connected.</p>
-    <button class="primary" id="allow">Continue</button>
-    <button class="wide" id="alternative">Change voice settings</button>
-  </dialog>
-  <dialog id="options" aria-labelledby="settingsTitle">
-    <div class="row"><h2 id="settingsTitle">Settings</h2><button data-close aria-label="Close"><svg><use href="#x"/></svg></button></div>
-    <p>Preview replies are scripted. Use sample information only. No live records or account are connected.</p>
-    <h3>Conversation</h3>
-    <label>Microphone<select id="method"><option value="local">On device · Whisper</option><option value="browser">Browser speech</option></select></label>
-    <p id="methodNote"></p>
-    <label>Hands-free follow-up<input id="follow" type="checkbox" checked></label>
-    <label>Interrupt by voice<input id="interrupt" type="checkbox" checked></label>
-    <label>Pause before sending<select id="pause"><option value="480">Short</option><option value="680" selected>Balanced</option><option value="1100">Long</option></select></label>
-    <h3>Voice</h3>
-    <label>Speaker<select id="voice"><option value="am_michael">Michael · US</option><option value="bm_george">George · UK</option><option value="am_onyx">Onyx · US</option><option value="am_fenrir">Fenrir · US</option><option value="bm_daniel">Daniel · UK</option><option value="bm_fable">Fable · UK</option><option value="system">Device voice</option></select></label>
-    <label id="deviceLabel">Device<select id="device"></select></label>
-    <label>Speaking pace<select id="pace"><option value="0.92">Relaxed</option><option value="1">Natural</option><option value="1.09">Brisk</option></select></label>
-    <button class="wide" id="audition">Preview voice</button>
-    <details>
-      <summary>Local AI and performance</summary>
-      <p>Generate original replies on this device with WebGPU. Experimental and fallible. Downloads hundreds of MB or more from third-party hosts. Use Wi-Fi.</p>
-      <label>Model<select id="model"><option value="Qwen2.5-0.5B-Instruct-q4f32_1-MLC">Qwen 0.5B</option><option value="Qwen2.5-1.5B-Instruct-q4f32_1-MLC">Qwen 1.5B</option></select></label>
-      <button class="wide" id="load">Download and start local AI</button>
-      <p id="progress" role="status"></p>
-      <p id="metrics">Timing will appear here after a spoken reply.</p>
-    </details>
-  </dialog>
-  <dialog id="transcript" aria-labelledby="logTitle">
-    <div class="row"><h2 id="logTitle">Conversation</h2><button data-close aria-label="Close"><svg><use href="#x"/></svg></button></div>
-    <p>Only this session. Reloading clears the conversation.</p>
-    <div id="turns"></div>
-    <button class="primary" id="replay">Replay last reply</button>
-    <div class="row"><button id="save">Export</button><button id="clear">Clear conversation</button></div>
-  </dialog>
-</body>
+      <section id="caption" aria-live="polite" aria-atomic="true">
+        <h1 id="headline">Welcome back.</h1>
+        <p id="hint">Tap the mic to start a conversation</p>
+      </section>
+      <div id="dock">
+        <div id="controls">
+          <button id="type" aria-label="Type a message" title="Type a message">
+            <svg><use href="#keys" /></svg>
+          </button>
+          <button id="mic" aria-label="Start conversation">
+            <svg><use href="#microphone" /></svg>
+          </button>
+          <button id="sound" aria-label="Mute replies" title="Mute replies">
+            <svg><use href="#volume" /></svg>
+          </button>
+          <button hidden id="end" title="End conversation" aria-label="End conversation">
+            <svg><use href="#x" /></svg>
+          </button>
+        </div>
+        <form hidden id="composer">
+          <button type="button" id="dismiss" aria-label="Close keyboard">
+            <svg><use href="#x" /></svg>
+          </button>
+          <input
+            id="input"
+            placeholder="Ask ADAM…"
+            aria-label="Message"
+            maxlength="1600"
+            autocomplete="off"
+            required
+          />
+          <button id="send" aria-label="Send message">
+            <svg><use href="#arrow" /></svg>
+          </button>
+        </form>
+      </div>
+      <div id="mode">Voice preview</div>
+    </main>
+    <dialog id="setup" aria-labelledby="setupTitle">
+      <div class="row">
+        <h2 id="setupTitle">Talk to ADAM</h2>
+        <button data-close aria-label="Close">
+          <svg><use href="#x" /></svg>
+        </button>
+      </div>
+      <p id="disclosure"></p>
+      <p>
+        Try “Let's practice a sales call.” Use sample information only. No private records are connected.
+      </p>
+      <button class="primary" id="allow">Continue</button>
+      <button class="wide" id="quickStart" hidden>Use browser speech instead</button>
+      <button class="wide" id="alternative">Change voice settings</button>
+    </dialog>
+    <dialog id="options" aria-labelledby="settingsTitle">
+      <div class="row">
+        <h2 id="settingsTitle">Settings</h2>
+        <button data-close aria-label="Close">
+          <svg><use href="#x" /></svg>
+        </button>
+      </div>
+      <p>
+        Preview replies are scripted. Use sample information only. No live records or account are
+        connected.
+      </p>
+      <h3>Conversation</h3>
+      <label
+        >Microphone<select id="method">
+          <option value="local">On device · Whisper</option>
+          <option value="browser">Browser speech</option>
+        </select></label
+      >
+      <p id="methodNote"></p>
+      <label>Hands-free follow-up<input id="follow" type="checkbox" checked /></label>
+      <label>Interrupt by voice<input id="interrupt" type="checkbox" checked /></label>
+      <label
+        >Pause before sending<select id="pause">
+          <option value="480">Short</option>
+          <option value="680" selected>Balanced</option>
+          <option value="1100">Long</option>
+        </select></label
+      >
+      <h3>Voice</h3>
+      <label
+        >Speaker<select id="voice">
+          <option value="am_michael">Michael · US</option>
+          <option value="bm_george">George · UK</option>
+          <option value="am_onyx">Onyx · US</option>
+          <option value="am_fenrir">Fenrir · US</option>
+          <option value="bm_daniel">Daniel · UK</option>
+          <option value="bm_fable">Fable · UK</option>
+          <option value="system">Device voice</option>
+        </select></label
+      >
+      <label id="deviceLabel">Device<select id="device"></select></label>
+      <label
+        >Speaking pace<select id="pace">
+          <option value="0.92">Relaxed</option>
+          <option value="1">Natural</option>
+          <option value="1.09">Brisk</option>
+        </select></label
+      >
+      <button class="wide" id="audition">Preview voice</button>
+      <details>
+        <summary>Local AI and performance</summary>
+        <p>
+          Generate original replies on this device with WebGPU. Experimental and fallible. Downloads
+          hundreds of MB or more from third-party hosts. Use Wi-Fi.
+        </p>
+        <label
+          >Model<select id="model">
+            <option value="Qwen2.5-0.5B-Instruct-q4f32_1-MLC">Qwen 0.5B</option>
+            <option value="Qwen2.5-1.5B-Instruct-q4f32_1-MLC">Qwen 1.5B</option>
+          </select></label
+        >
+        <button class="wide" id="load">Download and start local AI</button>
+        <p id="progress" role="status"></p>
+        <p id="metrics">Timing will appear here after a spoken reply.</p>
+      </details>
+    </dialog>
+    <dialog id="transcript" aria-labelledby="logTitle">
+      <div class="row">
+        <h2 id="logTitle">Conversation</h2>
+        <button data-close aria-label="Close">
+          <svg><use href="#x" /></svg>
+        </button>
+      </div>
+      <p>Only this session. Reloading clears the conversation.</p>
+      <div id="turns"></div>
+      <button class="primary" id="replay">Replay last reply</button>
+      <div class="row">
+        <button id="save">Export</button><button id="clear">Clear conversation</button>
+      </div>
+    </dialog>
+  </body>
 </html>
