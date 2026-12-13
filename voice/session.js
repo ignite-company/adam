@@ -42,6 +42,7 @@ export class Session {
   stop() {
     this.active = false
     this.cancelTurn()
+    this.output.stop(true)
     release(this.stream)
     this.stream = null
     this.source?.disconnect()
@@ -69,7 +70,7 @@ export class Session {
       if (microphone) route('play-and-record')
       if (microphone || options.audible) {
         const audio = this.output.unlock()
-        if(options.audible&&options.playback==='speaker')this.output.preparePlayer()
+        if (options.audible && (this.ai || options.playback === 'speaker')) this.output.preparePlayer()
         const context = this.output.context
         const init = []
         if (microphone) {
@@ -140,7 +141,13 @@ export class Session {
         } else if (options.audible && options.voice !== 'system' && !this.output.model.ready) {
           const progress = loading('Preparing voice')
           progress()
-          warm.push(this.output.model.run(null, progress))
+          warm.push(
+            this.output.model.run(null, progress).catch((e) => {
+              if (!this.ai || signal.aborted || options.test) throw e
+              this.options.audible = false
+              this.ai.warn?.('Voice unavailable · Text only')
+            }),
+          )
         }
         await Promise.all(warm)
         if (signal.aborted) return false
@@ -279,12 +286,15 @@ export class Session {
       else splitSpeech(reply, true).parts.forEach(queue)
       if (!replay) {
         this.history.push({ role: 'assistant', content: reply, mode, clip })
+        this.ai?.remember?.(this.history, text, reply)
         this.history = this.history.slice(-50)
       }
       await chain
       await this.output.drain(signal)
       if (signal.aborted) return
-      if (this.active && this.options.follow && clip !== 'bye') {
+      if (this.options.audible && reply && !started && this.output.data)
+        throw Error('No output signal. Try the other speaker route in Settings, then replay.')
+      if (this.active && this.options.follow && clip !== 'bye' && !this.ai?.ending) {
         this.listen()
         this.ui.last(reply)
       } else {

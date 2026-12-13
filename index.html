@@ -96,7 +96,7 @@
           </button>
         </form>
       </div>
-      <div id="mode">Voice preview</div>
+      <button id="mode" aria-label="Open workspace">Connecting</button>
     </main>
     <dialog id="setup" aria-labelledby="setupTitle">
       <div class="row">
@@ -106,9 +106,7 @@
         </button>
       </div>
       <p id="disclosure"></p>
-      <p>
-        Try “Let's practice a sales call.” Use sample information only. No private records are connected.
-      </p>
+      <p>Private speech is processed on this device. The first use downloads public model files.</p>
       <button class="primary" id="allow">Continue</button>
       <button class="wide" id="quickStart" hidden>Use browser speech instead</button>
       <button class="wide" id="alternative">Change voice settings</button>
@@ -120,18 +118,39 @@
           <svg><use href="#x" /></svg>
         </button>
       </div>
-      <p>
-        Preview replies are scripted. Use sample information only. No live records or account are
-        connected.
-      </p>
+
+      <p id="owner-status" role="status">Checking your session…</p>
+      <form id="owner-login" hidden>
+        <input
+          type="email"
+          aria-label="Owner email"
+          placeholder="Owner email"
+          id="owner-email"
+          autocomplete="username"
+          required
+          maxlength="254"
+        />
+        <input
+          type="password"
+          aria-label="Password"
+          placeholder="Password"
+          id="owner-password"
+          autocomplete="current-password"
+          required
+          maxlength="512"
+        />
+        <button class="primary" id="owner-submit">Sign in privately</button>
+      </form>
+      <button class="wide" id="owner-logout" hidden>Sign out of this device</button>
       <h3>Conversation</h3>
-      <label
-        >Microphone<select id="method">
-          <option value="local">On device · Whisper</option>
-          <option value="browser">Browser speech</option>
-        </select></label
-      >
-      <p id="methodNote"></p>
+      <p>
+        Whisper listens in English on this device. The mic stays open during conversation. Tap × to end.
+      </p>
+      <label>Sync recent conversations<input type="checkbox" checked id="persist" /></label>
+      <p>
+        Up to 25 exchanges across your devices. Older entries are pruned when you save a turn. Pinned
+        memories stay until removed.
+      </p>
       <label>Hands-free follow-up<input id="follow" type="checkbox" checked /></label>
       <label>Interrupt by voice<input id="interrupt" type="checkbox" checked /></label>
       <label
@@ -150,10 +169,9 @@
           <option value="am_fenrir">Fenrir · US</option>
           <option value="bm_daniel">Daniel · UK</option>
           <option value="bm_fable">Fable · UK</option>
-          <option value="system">Device voice</option>
         </select></label
       >
-      <label id="deviceLabel">Device<select id="device"></select></label>
+
       <label
         >Speaking pace<select id="pace">
           <option value="0.92">Relaxed</option>
@@ -161,16 +179,25 @@
           <option value="1.09">Brisk</option>
         </select></label
       >
-      <button class="wide" id="audition">Preview voice</button>
+      <label
+        >Output<select id="playback">
+          <option value="webaudio">Web Audio</option>
+          <option value="speaker">Speaker compatibility</option>
+        </select></label
+      >
+      <button class="wide" id="audition">Test generated voice</button>
+      <p id="diagnostic"></p>
       <details>
         <summary>Local AI and performance</summary>
         <p>
-          Generate original replies on this device with WebGPU. Experimental and fallible. Downloads
-          hundreds of MB or more from third-party hosts. Use Wi-Fi.
+          Generate original replies on this device with WebGPU. Experimental and fallible. Downloads up
+          to several GB from third-party hosts. Once enabled, this model reloads on this device after
+          sign-in until you stop it. Use Wi-Fi. Small models can give incorrect advice. Recorded amounts
+          stay separate.
         </p>
         <label
           >Model<select id="model">
-            <option value="Qwen2.5-0.5B-Instruct-q4f32_1-MLC">Qwen 0.5B</option>
+            <option value="Qwen3-4B-q4f32_1-MLC">Qwen 3 · 4B</option>
             <option value="Qwen2.5-1.5B-Instruct-q4f32_1-MLC">Qwen 1.5B</option>
           </select></label
         >
@@ -181,17 +208,18 @@
     </dialog>
     <dialog id="transcript" aria-labelledby="logTitle">
       <div class="row">
-        <h2 id="logTitle">Conversation</h2>
+        <h2 id="logTitle">Workspace</h2>
         <button data-close aria-label="Close">
           <svg><use href="#x" /></svg>
         </button>
       </div>
-      <p>Only this session. Reloading clears the conversation.</p>
-      <div id="turns"></div>
-      <button class="primary" id="replay">Replay last reply</button>
-      <div class="row">
-        <button id="save">Export</button><button id="clear">Clear conversation</button>
+
+      <div id="tabs">
+        <button data-page="history">History</button><button data-page="work">Tasks</button
+        ><button data-page="notes">Memory</button><button data-page="sources">Sources</button>
       </div>
+      <p id="feedback" role="status"></p>
+      <div id="entries"></div>
     </dialog>
   </body>
 </html>

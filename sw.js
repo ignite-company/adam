@@ -1,4 +1,4 @@
-const CACHE = 'adam-shell-7-audio'
+const CACHE = 'adam-shell-executive-1'
 const SHELL = [
   '/',
   '/index.html',
@@ -7,6 +7,10 @@ const SHELL = [
   '/core.js',
   '/paint.js',
   '/assistant.js',
+  '/executive/client.js',
+  '/executive/brief.js',
+  '/executive/model.js',
+  '/executive/reasoner.js',
   '/manifest.webmanifest',
   '/icon.svg',
   ...['output', 'models', 'inference', 'gate', 'capture', 'session', 'browser'].map(
