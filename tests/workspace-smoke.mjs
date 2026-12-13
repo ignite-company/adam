@@ -111,5 +111,23 @@ el('transcript').close()
 await click('settings')
 await click('owner-logout')
 assert(el('entries').textContent === '')
+// Simulate a returning owner with prior device consent. No weights or GPU required.
+Object.defineProperty(navigator, 'gpu', { value: {} })
+globalThis.Worker = class extends EventTarget {
+  postMessage({ id, kind }) {
+    assert.equal(kind, 'load')
+    this.dispatchEvent(new MessageEvent('message', { data: { kind: 'ready', id } }))
+  }
+  terminate() {}
+}
+localStorage.setItem('adam-model-autoload', 'yes')
+await click('mic')
+el('owner-email').value = 'test@example.invalid'
+el('owner-password').value = 'test'
+await click('owner-submit')
+assert.equal(el('load').textContent, 'Stop local AI')
+await click('load')
+assert.equal(localStorage.getItem('adam-model-autoload'), 'no')
+await click('owner-logout')
 console.log(calls.join(', '))
 process.exit()

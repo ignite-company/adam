@@ -322,13 +322,13 @@ async function connect(credentials) {
     session.ai = live
     greeting = greetingOwner
     session.history = live.persist ? timeline(state.history) : []
+    $('load').disabled = false
     if (localStorageSafe() === 'yes' && navigator.gpu && !live.reasoner) $('load').click()
     $('owner-login').hidden = true
     $('owner-logout').hidden = false
     $('owner-status').textContent = 'Owner verified. Your business records are connected.'
     $('owner-email').value = ''
     $('options').close()
-    $('load').disabled = false
     session.stop()
     badge()
     check().catch(() => {})
@@ -409,8 +409,9 @@ $('load').onclick = async () => {
     badge()
   } catch {
     engine?.close()
+    if (live !== owner) return
     localStorageSafe('no')
-    if (live === owner) status.textContent = 'This model could not load. Try the smaller model.'
+    status.textContent = 'This model could not load. Try the smaller model.'
   } finally {
     if (live === owner) {
       $('load').disabled = false
