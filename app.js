@@ -1,49 +1,233 @@
-'use strict';
-const $=id=>document.getElementById(id);
-const KEY='adam-voice-lab-history-v1';
-let history=[],engine=null,busy=false,loading=false,recognition=null,generation=0;
-try{const h=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(h))history=h.filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string').slice(-50);}catch{}
-const notice=t=>$('notice').textContent=t;
-function phase(t){$('phase').textContent=t;$('orb').classList.toggle('active',t!=='STANDBY');}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(history.slice(-50)));}catch{notice('History could not be saved on this device.');}}
-function add(role,content,mode){const d=document.createElement('div');d.className='turn '+role;const l=document.createElement('div');l.className='role';l.textContent=role==='user'?'YOU':(mode==='local'?'ADAM / LOCAL AI':'ADAM / SCRIPTED DEMO');const p=document.createElement('p');p.textContent=content;d.append(l,p);$('messages').append(d);$('messages').scrollTop=$('messages').scrollHeight;return p;}
-function render(){$('messages').replaceChildren();history.forEach(x=>add(x.role,x.content,x.mode));}
-let voiceSession=false,voiceTurn=0,utterance=null,recording=null,opening=false,transcribing=false,whisper=null,followTimer=null,lastReply='';
-let activeSpeech=false;
-const micHint=()=>document.getElementById('mic-hint');
-function hint(t){if(micHint())micHint().textContent=t;}
-function audioMode(type){try{if(navigator.audioSession)navigator.audioSession.type=type;}catch{}}
-function setMic(active){$('mic').classList.toggle('listening',active);$('mic').setAttribute('aria-pressed',String(active));}
-function resetVoice(){setMic(false);phase('STANDBY');hint('Tap to speak');audioMode('auto');}
-function clearFollow(){clearTimeout(followTimer);followTimer=null;}
-function releaseRecord(s){clearInterval(s.monitor);clearTimeout(s.limit);for(const t of s.stream?.getTracks()||[])t.stop();if(s.ctx)s.ctx.close().catch(()=>{});}
-function stopMic(){clearFollow();voiceTurn++;opening=false;const r=recognition;recognition=null;if(r){r.onend=r.onerror=r.onresult=null;try{r.abort();}catch{}}const s=recording;recording=null;if(s){s.cancelled=true;try{if(s.rec.state!=='inactive')s.rec.stop();}catch{}releaseRecord(s);}setMic(false);}
+import { visualize } from './core.js'
+const $ = id => document.getElementById(id)
+const hour = new Date().getHours()
+const greeting = 'Good '+(hour<12?'morning':hour<18?'afternoon':'evening')+', Asher.'
+$('headline').textContent = greeting
+import { Session } from './voice/session.js'
+import { lines, LocalAssistant } from './assistant.js'
 
-let loadedVoiceQuality=null,outputAllowed=false,outputTicket=0,outputWatch=null,localTTS=null,ttsLoading=false,outputContext=null,outputSource=null,outputURL=null,outputStarted=false;
-const audioStatus=t=>{$('audio-status').textContent=t;};
-function stopSpeech(){outputTicket++;clearTimeout(outputWatch);const u=utterance;utterance=null;activeSpeech=false;outputStarted=false;if(u){u.onstart=u.onend=u.onerror=null;}if('speechSynthesis'in window&&(speechSynthesis.speaking||speechSynthesis.pending))speechSynthesis.cancel();if(outputSource){try{outputSource.onended=null;outputSource.stop();}catch{}outputSource=null;}const player=$('audio-player');if(player&&!player.paused)player.pause();}
-function finishSession(message){voiceSession=false;clearFollow();resetVoice();if(message)notice(message);}
-function followUp(){if(!voiceSession||!$('conversation-mode').checked||document.hidden||busy||loading||transcribing)return;clearFollow();followTimer=setTimeout(()=>{if(voiceSession&&!document.hidden&&!busy&&!recognition&&!recording&&!opening&&!activeSpeech)startMic(false);},650);}
-function refreshVoices(){if(!('speechSynthesis'in window))return;const menu=$('voice-choice'),previous=menu.value;const voices=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));menu.replaceChildren(new Option('System default',''));for(const v of voices)menu.add(new Option(v.name+(v.localService?' (on device)':''),v.voiceURI));if([...menu.options].some(o=>o.value===previous))menu.value=previous;}
-function outputError(msg){stopSpeech();finishSession(msg);audioStatus('Audio needs attention. Tap Replay reply or change voice engine.');}
-function completeOutput(ticket,continueSession){if(ticket!==outputTicket)return;clearTimeout(outputWatch);utterance=null;outputSource=null;activeSpeech=false;outputStarted=false;resetVoice();audioStatus('Audio ready');if(continueSession)followUp();}
-function unlockContext(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!outputContext||outputContext.state==='closed')outputContext=new AC();if(outputContext.state!=='running')outputContext.resume().catch(()=>{});}catch{}}
-function nativeSpeak(text,continueSession){if(!('speechSynthesis'in window)||!window.SpeechSynthesisUtterance){outputError('System speech unavailable. Choose Local AI voice in Settings.');return;}const ticket=outputTicket;audioMode('playback');const synth=speechSynthesis;const voices=synth.getVoices();const chosen=voices.find(v=>v.voiceURI===$('voice-choice').value)||voices.find(v=>/^en/i.test(v.lang)&&/enhanced|premium|natural|neural/i.test(v.name)&&/daniel|alex|aaron|tom|james|oliver|male|guy|davis|andrew/i.test(v.name))||voices.find(v=>/^en/i.test(v.lang)&&/enhanced|premium|natural|neural/i.test(v.name))||voices.find(v=>v.localService&&/^en/i.test(v.lang)&&/daniel|alex|aaron|tom|oliver/i.test(v.name))||voices.find(v=>v.localService&&v.lang==='en-US'&&!/fred|bells|boing|bad news|good news|whisper|zarvox|trinoids|cellos/i.test(v.name))||voices.find(v=>/^en/i.test(v.lang)&&!/fred|zarvox|trinoids/i.test(v.name));const u=new SpeechSynthesisUtterance(text);u.lang=chosen?.lang||'en-US';if(chosen)u.voice=chosen;u.volume=1;u.rate=Number($('voice-speed').value)||.98;u.pitch=1;utterance=u;activeSpeech=true;phase('STARTING AUDIO');hint('Starting voice playback...');audioStatus('Starting '+(chosen?.name||'system default')+' voice');u.onstart=()=>{if(ticket!==outputTicket||utterance!==u)return;outputStarted=true;clearTimeout(outputWatch);phase('SPEAKING');hint('Tap mic to interrupt');audioStatus('Speaking');outputWatch=setTimeout(()=>{if(ticket===outputTicket&&activeSpeech)outputError('Speech playback timed out. Tap Replay reply.');},Math.max(18000,text.length*180));};u.onend=()=>{if(ticket!==outputTicket||utterance!==u)return;completeOutput(ticket,continueSession);};u.onerror=e=>{if(ticket!==outputTicket||utterance!==u)return;outputError('System voice: '+e.error+'. Tap Replay reply or choose Local AI voice.');};outputWatch=setTimeout(()=>{if(ticket===outputTicket&&!outputStarted){outputError('Your browser did not start audio. Tap Replay reply. If still silent, select Local AI voice.');}},6500);try{if(synth.paused)synth.resume();synth.speak(u);}catch(e){outputError('System speech failed. Try Local AI voice.');}}
-async function prepareLocalTTS(){const quality=$('voice-quality').value;if(localTTS&&loadedVoiceQuality===quality)return localTTS;if(ttsLoading)throw Error('Voice model is already loading');ttsLoading=true;try{if(localTTS){if(typeof localTTS.model?.dispose==='function')await localTTS.model.dispose();localTTS=null;loadedVoiceQuality=null;}audioStatus('Loading browser voice engine and model...');const {KokoroTTS}=await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js');localTTS=await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX',{device:'wasm',dtype:quality,progress_callback:p=>{if(p.status==='progress')audioStatus('Local voice download '+Math.round(p.progress||0)+'%');}});loadedVoiceQuality=quality;return localTTS;}finally{ttsLoading=false;}}
-async function localSpeak(text,continueSession){const ticket=outputTicket;activeSpeech=true;phase('PREPARING AUDIO');hint('Generating local voice...');try{const model=await prepareLocalTTS();if(ticket!==outputTicket)return;audioStatus('Generating speech on this device');const selectedVoice=$('neural-voice').value;const speechText=text.slice(0,1800).replace(/\*\*/g,'').replace(/`/g,'').replace(/^\s*[-#]+\s*/gm,'').replace(/\bADAM\b/g,'Adam').replace(/\bCRM\b/g,'C R M');const result=await model.generate(speechText,{voice:selectedVoice,speed:Number($('voice-speed').value)||.98});if(ticket!==outputTicket)return;const samples=result.audio;const rate=result.sampling_rate||24000;if(!samples?.length)throw Error('No audio generated');const ctx=outputContext;if(!ctx)throw Error('Tap Enable audio to activate your speaker');const buffer=ctx.createBuffer(1,samples.length,rate);buffer.copyToChannel(samples,0);const wav=new ArrayBuffer(44+samples.length*2),dv=new DataView(wav);const ascii=(offset,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(offset+i,s.charCodeAt(i));};ascii(0,'RIFF');dv.setUint32(4,wav.byteLength-8,true);ascii(8,'WAVE');ascii(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,rate,true);dv.setUint32(28,rate*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);ascii(36,'data');dv.setUint32(40,samples.length*2,true);for(let i=0;i<samples.length;i++)dv.setInt16(44+i*2,Math.max(-32768,Math.min(32767,samples[i]*32767)),true);if(outputURL)URL.revokeObjectURL(outputURL);outputURL=URL.createObjectURL(new Blob([wav],{type:'audio/wav'}));const player=$('audio-player');player.src=outputURL;player.hidden=false;await ctx.resume();if(ticket!==outputTicket)return;if(ctx.state!=='running'){outputError('Tap Play on the audio player below to hear the reply.');return;}const source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination);outputSource=source;source.onended=()=>completeOutput(ticket,continueSession);phase('SPEAKING');audioStatus('Speaking · '+$('neural-voice').selectedOptions[0].textContent);hint('Tap mic to interrupt');source.start();}catch(e){if(ticket===outputTicket)outputError('Local voice could not start: '+String(e.message||e).slice(0,160)+'. Try System voice.');}}
-function speak(text,continueSession=true){if(continueSession)lastReply=text;if(!$('voice').checked){phase('STANDBY');if(continueSession)followUp();return;}stopSpeech();if(!outputAllowed){finishSession('Tap Enable audio once to activate spoken replies.');audioStatus('Audio not enabled');return;}if($('output-method').value==='local')localSpeak(text,continueSession);else nativeSpeak(text,continueSession);}
-function enableAudio(replay=false){if(busy||loading||transcribing||opening||ttsLoading)return;const local=$('output-method').value==='local';if(local&&(!localTTS||loadedVoiceQuality!==$('voice-quality').value)&&!confirm('Download a local voice model? First use may require a large download. Speech is generated on this device with no paid API.'))return;if(!local&&!outputAllowed&&!confirm('Enable spoken replies using your device’s speech service? Depending on the selected system voice, text may be processed by its provider. Use test data only.'))return;voiceSession=false;stopMic();stopSpeech();$('voice').checked=true;outputAllowed=true;unlockContext();refreshVoices();$('audio-enable').textContent='Test audio';notice('');speak(replay?(lastReply||'ADAM voice test. I am ready to listen.'):'Hey, Asher. I am here. Tell me what is on your mind, and we will figure out the next move together.',false);}
-function deliverTranscript(text){const t=text.trim();if(!t){finishSession('No speech detected. Tap the microphone and try again.');return;}$('message').value=t;resetVoice();if($('handsfree').checked)send(t);else{voiceSession=false;notice('Transcript ready. Tap Send to submit.');}}
-function speechError(e,transcript){const code=e.error||'unknown';if(transcript.trim()&&(code==='aborted'||code==='no-speech')){deliverTranscript(transcript);return;}const errors={'aborted':'The browser canceled listening. Tap the mic to retry, or choose Local recording in Settings.','not-allowed':'Microphone permission is blocked. Allow microphone access for ADAM in browser/site settings.','service-not-allowed':'Browser speech service unavailable. Choose Local recording in Settings.','audio-capture':'No usable microphone. Check microphone permissions and close other recording apps.','network':'Browser speech service could not connect. Try Local recording.','no-speech':'No speech detected. Wait for LISTENING, then speak.'};finishSession(errors[code]||('Speech recognition stopped ('+code+'). Try Local recording.'));}
-function browserMic(manual){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){finishSession('Browser speech recognition is unavailable. Choose Local recording in Settings.');return;}if(!$('cloudspeech').checked){if(!manual||!confirm('Allow browser speech recognition? Your audio may be processed by the browser or operating system provider. Test data only.')){finishSession('Enable browser speech in Settings or choose Local recording.');return;}$('cloudspeech').checked=true;}const r=new SR();recognition=r;let final='',interim='',started=false,timeout=null,ended=false;function cleanup(){clearTimeout(timeout);if(recognition===r)recognition=null;setMic(false);audioMode('auto');}function transcript(){return (final.trim()||interim.trim());}function end(error){if(ended||recognition!==r)return;ended=true;cleanup();if(error){speechError(error,transcript());return;}deliverTranscript(transcript());}
-r.lang='en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
-r.onstart=()=>{if(recognition!==r)return;started=true;phase('LISTENING');hint('Speak now · tap to finish');clearTimeout(timeout);timeout=setTimeout(()=>{if(recognition===r){try{r.stop();}catch{end({error:'aborted'});}setTimeout(()=>{if(recognition===r)end({error:'no-speech'});},2500);}},26000);};r.onaudiostart=()=>{if(recognition===r){phase('LISTENING');hint('Speak now · tap to finish');}};
-r.onresult=e=>{if(recognition!==r)return;final='';interim='';for(let i=0;i<e.results.length;i++){const t=e.results[i][0]?.transcript||'';if(e.results[i].isFinal)final+=t+' ';else interim+=t+' ';}$('message').value=(final+interim).trim();};r.onerror=e=>end(e);r.onend=()=>end(null);audioMode('play-and-record');setMic(true);phase('CONNECTING');hint('Opening microphone...');try{r.start();if(!started)timeout=setTimeout(()=>{if(recognition===r&&!started){end({error:'aborted'});try{r.abort();}catch{}}},10000);}catch(e){end({error:'aborted'});}}
-async function loadWhisper(){if(whisper)return whisper;notice('Downloading local speech model (first use may take a while)...');const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js');env.allowLocalModels=false;if(env.backends?.onnx?.wasm)env.backends.onnx.wasm.numThreads=1;whisper=await pipeline('automatic-speech-recognition','Xenova/whisper-tiny.en',{device:'wasm',dtype:'q8',progress_callback:p=>{if(p.status==='progress')notice('Loading local speech: '+Math.round(p.progress||0)+'%');}});return whisper;}
-async function decodeRecording(s){const ctx=s.ctx;if(!ctx)throw Error('Audio decoder unavailable');const audio=await ctx.decodeAudioData(await new Blob(s.chunks,{type:s.rec.mimeType||'audio/webm'}).arrayBuffer());const n=Math.ceil(audio.duration*16000);if(n<1600)throw Error('Recording was too short');const offline=new OfflineAudioContext(1,n,16000);const source=offline.createBufferSource();source.buffer=audio;source.connect(offline.destination);source.start();const resampled=await offline.startRendering();const samples=resampled.getChannelData(0);let peak=0;for(let i=0;i<samples.length;i++)peak=Math.max(peak,Math.abs(samples[i]));if(peak<.003)throw Error('No audible speech was recorded');return samples;}
-async function localMic(manual){if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){finishSession('Recording is not supported in this browser. Try Safari or Chrome.');return;}if(!whisper){if(!manual||!confirm('Download the local English speech model? It may use substantial data on first use. Recorded audio is processed on this device, with no paid transcription API.')){finishSession('Local speech model was not loaded.');return;}}const turn=++voiceTurn;opening=true;phase('CONNECTING');hint('Allow microphone access');let stream,ctx;try{audioMode('play-and-record');const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();await ctx.resume();stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});if(turn!==voiceTurn||document.hidden){stream.getTracks().forEach(t=>t.stop());ctx.close();opening=false;return;}const analyser=ctx.createAnalyser();analyser.fftSize=1024;ctx.createMediaStreamSource(stream).connect(analyser);const rec=new MediaRecorder(stream);const s={rec,stream,ctx,chunks:[],heard:false,cancelled:false,monitor:null,limit:null};recording=s;opening=false;rec.ondataavailable=e=>{if(e.data.size)s.chunks.push(e.data);};rec.onerror=()=>{s.cancelled=true;recording=null;releaseRecord(s);finishSession('Audio recording failed. Check microphone permissions.');};rec.onstop=async()=>{if(recording===s)recording=null;clearInterval(s.monitor);clearTimeout(s.limit);stream.getTracks().forEach(t=>t.stop());setMic(false);if(s.cancelled||turn!==voiceTurn){releaseRecord(s);return;}if(!s.heard||!s.chunks.length){releaseRecord(s);finishSession('No audible speech detected. Try speaking closer to the microphone.');return;}transcribing=true;phase('TRANSCRIBING');hint('Converting speech to text...');try{const samples=await decodeRecording(s);await ctx.close().catch(()=>{});const model=await loadWhisper();if(turn!==voiceTurn)return;const result=await model(samples,{chunk_length_s:25,stride_length_s:3,return_timestamps:false});if(turn!==voiceTurn)return;const t=String(result.text||'').trim();transcribing=false;notice('');deliverTranscript(t);}catch(e){if(turn===voiceTurn)finishSession('Local transcription failed: '+String(e.message||e).slice(0,140));}finally{transcribing=false;releaseRecord(s);}};const begin=Date.now(),buf=new Float32Array(analyser.fftSize);let lastSound=begin;rec.start(200);phase('LISTENING');hint('Speak now · tap to finish');setMic(true);s.monitor=setInterval(()=>{if(recording!==s||rec.state!=='recording')return;analyser.getFloatTimeDomainData(buf);let sum=0;for(const x of buf)sum+=x*x;const rms=Math.sqrt(sum/buf.length);const now=Date.now();if(rms>.012){s.heard=true;lastSound=now;}if((s.heard&&now-lastSound>1500)||(!s.heard&&now-begin>9000)){try{rec.stop();}catch{}}},100);s.limit=setTimeout(()=>{if(rec.state==='recording')rec.stop();},25000);}catch(e){opening=false;stream?.getTracks().forEach(t=>t.stop());ctx?.close().catch(()=>{});if(turn===voiceTurn)finishSession('Microphone unavailable: '+String(e.name||e.message||e));}}
-function startMic(manual=true){if(busy||loading||transcribing||opening||ttsLoading)return;if(manual&&$('voice').checked&&!outputAllowed){notice('Enable audio first, then tap the microphone to talk.');return;}if(manual&&outputAllowed)unlockContext();clearFollow();if(recognition){try{recognition.stop();}catch{}hint('Finishing...');return;}if(recording){try{if(recording.rec.state==='recording')recording.rec.stop();}catch{}return;}if(document.hidden)return;if(manual)voiceSession=$('conversation-mode').checked;stopSpeech();notice('');if($('speech-method').value==='local')localMic(manual);else browserMic(manual);}
-function demoReply(q){const s=q.toLowerCase();if(/win|loss/.test(s))return 'Scripted example: a win could be a new paid client. A loss could be a missed delivery deadline. With connected records I would verify both and recommend an action.';if(/catch|update/.test(s))return 'This is a voice interface test, not a live briefing. With connected records I would review sales, collections and delivery risks, then tell you what matters most.';if(/next|priority|focus/.test(s))return 'Illustrative priorities: collect existing commitments, protect sales time and resolve delivery blockers. I have no live business records in this demo.';if(/challenge|strategy/.test(s))return 'Sample challenge: before changing the offer, verify whether acquisition, conversion or delivery is the constraint. This is not a current business assessment.';return 'I heard you. This is scripted demo mode. Load local AI to try real generated answers on a compatible device.';}
-async function loadAI(){if(busy||loading||engine)return;if(!navigator.gpu){notice('WebGPU unavailable. Use demo mode or a compatible browser.');return;}if(!confirm('Download the selected model over Wi-Fi? This may use hundreds of MB or more. No paid API requests. Test data only.'))return;loading=true;$('enable').disabled=true;phase('LOADING');notice('Loading local AI runtime...');try{const {CreateMLCEngine}=await import('https://esm.sh/@mlc-ai/web-llm@0.2.89');engine=await CreateMLCEngine($('model').value,{initProgressCallback:p=>notice(p.text||'Loading model...')});$('runtime').textContent='Local AI ready';$('mode-title').textContent='Local AI conversation';$('mode-detail').textContent='Experimental on-device replies. No live business memory.';$('enable').textContent='AI ready';notice('Ready. Ask a test question.');}catch(e){engine=null;notice('Local AI failed: '+String(e.message||e).slice(0,200));$('enable').disabled=false;}finally{loading=false;phase('STANDBY');}}
-async function send(raw){const text=raw.trim().slice(0,1600);if(!text||busy||loading||transcribing||opening)return;stopMic();stopSpeech();notice('');$('message').value='';busy=true;$('send').disabled=true;phase('THINKING');const gen=++generation,mode=engine?'local':'demo';history.push({role:'user',content:text,mode});add('user',text);const out=add('assistant','...',mode);let reply='';try{if(engine){const context=history.filter(x=>x.mode==='local').slice(-7).map(x=>({role:x.role,content:x.content.slice(0,1200)}));const result=await engine.chat.completions.create({messages:[{role:'system',content:'You are ADAM, an experimental business assistant. Be friendly, direct and action-oriented. You have no live business records, tools or ability to execute tasks. Never invent company facts or imply actions taken. Distinguish hypothetical advice from facts. Keep replies brief.'},...context],temperature:0.4,max_tokens:220});reply=result.choices[0]?.message?.content?.trim()||'No reply was generated.';}else reply=demoReply(text);if(gen!==generation){out.textContent='(Stopped)';return;}out.textContent=reply;history.push({role:'assistant',content:reply,mode});save();}catch(e){out.textContent='(No completed response)';notice('Model error: '+String(e.message||e).slice(0,200));save();}finally{busy=false;$('send').disabled=false;phase('STANDBY');}if(reply&&gen===generation)speak(reply);}
-$('form').onsubmit=e=>{e.preventDefault();send($('message').value);};$('mic').onclick=()=>startMic(true);$('enable').onclick=loadAI;$('stop').onclick=()=>{voiceSession=false;generation++;stopMic();stopSpeech();if(engine&&busy)try{engine.interruptGenerate();}catch{}resetVoice();};$('voice').onchange=()=>{if(!$('voice').checked){voiceSession=false;clearFollow();stopSpeech();if(!busy&&!recognition)phase('STANDBY');}};$('settings').onclick=()=>{$('panel').showModal();};$('close').onclick=()=>$('panel').close();$('clear').onclick=()=>{if(busy||loading)return;if(confirm('Clear this device’s history?')){history=[];save();render();}};$('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(history,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='adam-test-history.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};$('demo').onclick=async()=>{if(busy||loading)return;if(engine)try{await engine.unload();}catch{}engine=null;$('runtime').textContent='Demo mode';$('mode-title').textContent='Interface test';$('mode-detail').textContent='Scripted replies only. No live business data or AI model connected.';$('enable').textContent='Load local AI';$('enable').disabled=false;$('panel').close();};document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>send(b.dataset.prompt));$('replay').onclick=()=>enableAudio(true);$('audio-enable').onclick=()=>enableAudio(false);$('audition-voice').onclick=()=>{if($('panel').open)$('panel').close();enableAudio(false);};const PREF='adam-voice-preferences-v4';const prefs=['output-method','neural-voice','voice-quality','voice-speed','voice-choice'];function saveVoicePreferences(){try{localStorage.setItem(PREF,JSON.stringify(Object.fromEntries(prefs.map(id=>[id,$(id).value]))));}catch{}}try{const p=JSON.parse(localStorage.getItem(PREF)||'{}');for(const id of prefs){if(id!=='voice-choice'&&[...$(id).options].some(o=>o.value===p[id]))$(id).value=p[id];}}catch{}for(const id of prefs)$(id).addEventListener('change',saveVoicePreferences);$('voice-quality').onchange=()=>{voiceSession=false;stopMic();stopSpeech();outputAllowed=false;resetVoice();$('audio-enable').textContent='Enable audio';audioStatus('Tap Enable audio to load the selected quality.');};$('neural-voice').onchange=()=>{voiceSession=false;stopMic();stopSpeech();resetVoice();audioStatus('Voice selected. Tap Test audio to hear it.');};$('output-method').onchange=()=>{voiceSession=false;stopMic();stopSpeech();outputAllowed=false;resetVoice();$('audio-enable').textContent='Enable audio';audioStatus('Tap Enable audio to activate the selected voice.');};$('audio-player').onplay=()=>{voiceSession=false;stopMic();if(outputSource){try{outputSource.onended=null;outputSource.stop();}catch{}outputSource=null;}phase('SPEAKING');};$('audio-player').onended=()=>resetVoice();if('speechSynthesis'in window){refreshVoices();speechSynthesis.addEventListener?.('voiceschanged',refreshVoices);}lastReply=history.filter(x=>x.role==='assistant').at(-1)?.content||'';$('conversation-mode').onchange=()=>{if(!$('conversation-mode').checked){voiceSession=false;clearFollow();}};document.addEventListener('visibilitychange',()=>{if(document.hidden)setTimeout(()=>{if(document.hidden){voiceSession=false;stopMic();stopSpeech();resetVoice();}},1800);});window.addEventListener('pagehide',()=>{voiceSession=false;stopMic();stopSpeech();});render();if('serviceWorker'in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+const title=(button,name)=>{
+  button.setAttribute('aria-label',name)
+  button.title=name
+}
+const icon=(button,id)=>button.querySelector('use').setAttribute('href','#'+id)
+const fieldNames=['method','pace','voice','follow','pause','interrupt','device','model']
+const prefsKey='adam-preferences-6'
+let prefs={}
+try {prefs=JSON.parse(localStorage.getItem(prefsKey))||{}} catch {}
+let audible=true, typing=false, pendingAction=null
+const consent=new Set()
+
+function devices(){
+  const voices=window.speechSynthesis?.getVoices()||[]
+  $('device').replaceChildren(new Option('Automatic',''),...voices.filter(v=>/^en/i.test(v.lang)).map(v=>new Option(v.name,v.voiceURI)))
+  if(voices.some(v=>v.voiceURI===prefs.device))$('device').value=prefs.device
+}
+devices()
+window.speechSynthesis?.addEventListener('voiceschanged',devices)
+function updateOptions(){
+  const local=$('method').value==='local'
+  $('deviceLabel').hidden=$('voice').value!=='system'
+  $('pause').disabled=!local
+  $('methodNote').textContent=local?'English speech stays on this device. The first use downloads Whisper.':'Your browser may send audio to its speech provider and controls the pause length. Tap to interrupt if it misses your first word.'
+}
+for (const id of fieldNames) {
+  const el=$(id)
+  if(el.type==='checkbox'){
+    if(typeof prefs[id]==='boolean')el.checked=prefs[id]
+  } else if([...el.options].some(o=>o.value===prefs[id])) el.value=prefs[id]
+  el.onchange=()=>{
+    prefs[id]=el.type==='checkbox'?el.checked:el.value
+    try {localStorage.setItem(prefsKey,JSON.stringify(prefs))} catch {}
+    updateOptions()
+  }
+}
+updateOptions()
+function options(){
+  return {voice:$('voice').value,device:$('device').value,pace:+$('pace').value,pause:+$('pause').value,
+    method:$('method').value,follow:$('follow').checked,interrupt:$('interrupt').checked,audible}
+}
+function caption(headline,hint,compact=false){
+  $('headline').textContent=headline
+  $('hint').textContent=hint
+  $('caption').classList.toggle('compact',compact)
+  if(compact)$('headline').scrollTop=$('headline').scrollHeight
+}
+function show(phase,text){
+  document.body.dataset.phase=phase
+  const idle=['idle','error','reply'].includes(phase)
+  const playing=['speaking','thinking'].includes(phase)
+  $('end').hidden=!session.active
+  $('sound').hidden=session.active
+  icon($('mic'),idle?'microphone':phase==='listening'?'stop':session.active && playing?'microphone':'stop')
+  const action=idle?'Start conversation':session.active && playing?'Interrupt and listen':'Stop'
+  title($('mic'),action)
+  title($('orb'),action)
+  switch(phase){
+    case 'idle':caption(greeting,'Tap the mic to start a conversation');break
+    case 'opening':caption('Connecting…',text);break
+    case 'loading':caption(text,'First use may take a minute. Keep this tab open.',true);break
+    case 'error':caption(text,'Tap to try again or use the keyboard',true);break
+    case 'listening':caption(text||'Listening…',text?'Listening':'Speak naturally. Pause to send.',!!text);break
+    case 'thinking':caption(text||'Thinking…',session.active?'Tap the mic to interrupt':'Preparing a reply',!!text);break
+    case 'speaking':caption(text,session.active?'Speaking · Tap the mic to interrupt':'Speaking · Tap to stop',true);break
+    case 'reply':caption(text,'Tap the mic to talk',true);break
+  }
+}
+const session=new Session({
+  show,
+  timing({end,source,offset},time){
+    $('metrics').textContent=source+' to first playback start: '+Math.round(time-end)+' ms'+(offset?' (includes '+offset+' ms of silence).':'.')+' Excludes speaker output delay.'
+  },
+  last(text){caption(text,'Listening for your reply',true)},
+  heard(){
+    caption('Listening…','Pause to send or tap to finish')
+    title($('mic'),'Finish speaking')
+  }
+})
+session.stop()
+visualize($('field'),()=>session.meter())
+
+function keyboard(open){
+  typing=open
+  document.body.classList.toggle('typing',open)
+  $('composer').hidden=!open
+  $('controls').hidden=open
+  if(open){
+    session.stop()
+    caption('What’s on your mind?',session.ai?'Local AI · Use sample information only':'Try “Let’s practice a sales call.”')
+    $('input').focus()
+  }else $('input').blur()
+}
+window.visualViewport?.addEventListener('resize',()=>{
+  if(window.visualViewport.scale===1) document.body.style.setProperty('--height',window.visualViewport.height+'px')
+})
+function start({mic=false,text='',replay=null,preview=false}={}){
+  const config=options()
+  if(preview||replay)config.audible=true
+  const notices=[]
+  function disclose(key,message){if(!consent.has(key))notices.push({key,message})}
+  if(mic){
+    if(config.method==='local')disclose('local','Download Whisper for English transcription on this device. Use Wi-Fi for the first download. The microphone stays on until you end the conversation or leave this screen.')
+    else disclose('browser','Browser speech may send your audio to its provider. The mic stays on during the conversation.')
+  }
+  if(config.audible){
+    if(config.voice==='system') disclose('system','Device voices may send text to your speech provider.')
+    else if(config.voice!=='am_michael' || (replay?!replay.clip:session.ai))disclose('kokoro','Download the Kokoro voice model (about 90 MB) for on-device speech.')
+  }
+  const run=async()=>{
+    notices.forEach(n=>consent.add(n.key))
+    keyboard(false)
+    if(await session.prepare(config,mic) && !mic) {
+      $('input').value=''
+      session.answer(text,undefined,replay)
+    }
+  }
+  if(!notices.length)return run()
+  pendingAction=run
+  $('setupTitle').textContent=mic?'Talk to ADAM':'Enable voice'
+  $('disclosure').textContent=notices.map(n=>n.message).join(' ')
+  $('allow').textContent=mic?'Start listening':'Continue'
+  $('setup').showModal()
+}
+$('allow').onclick=()=>{$('setup').close();pendingAction?.();pendingAction=null}
+$('alternative').onclick=()=>{$('setup').close();$('settings').click()}
+$('mic').onclick=$('orb').onclick=()=>{
+  if(typing)keyboard(false)
+  if(['idle','error','reply'].includes(session.phase))start({mic:true})
+  else session.action()
+}
+$('end').onclick=()=>session.stop()
+$('type').onclick=()=>keyboard(true)
+$('dismiss').onclick=()=>{keyboard(false);session.stop()}
+$('composer').onsubmit=e=>{
+  e.preventDefault()
+  const text=$('input').value.trim()
+  if(text)start({text})
+}
+$('sound').onclick=()=>{
+  audible=!audible
+  icon($('sound'),audible?'volume':'mute')
+  title($('sound'),audible?'Mute replies':'Unmute replies')
+  if(!audible && session.phase==='speaking'){
+    const reply=$('headline').textContent
+    session.stop()
+    show('reply',reply)
+  }
+}
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close()
+function open(id){
+  keyboard(false)
+  session.stop()
+  $(id).showModal()
+}
+$('settings').onclick=()=>open('options')
+$('audition').onclick=()=>{
+  $('options').close()
+  start({preview:true,replay:{content:lines.sample,clip:'sample'}})
+}
+function renderHistory(){
+  $('turns').replaceChildren()
+  for(const entry of session.history){
+    const p=document.createElement('p'), name=document.createElement('strong')
+    name.textContent=entry.role==='user'?'You':entry.mode==='local'?'Adam · Local AI':'Adam · Preview'
+    p.append(name,entry.content)
+    $('turns').append(p)
+  }
+  if(!session.history.length)$('turns').textContent='No messages yet.'
+  $('save').disabled=$('clear').disabled=!session.history.length
+  $('replay').disabled=!session.history.some(e=>e.role==='assistant')
+  $('turns').scrollTop=$('turns').scrollHeight
+}
+$('log').onclick=()=>{open('transcript');renderHistory()}
+$('clear').onclick=()=>{
+  if(confirm('Clear this session’s conversation?')){
+    session.history=[]
+    renderHistory()
+  }
+}
+$('save').onclick=()=>{
+  const link=document.createElement('a')
+  link.download='adam-conversation.json'
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(session.history,null,2)],{type:'application/json'}))
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+$('replay').onclick=()=>{
+  $('transcript').close()
+  start({replay:session.history.findLast(e=>e.role==='assistant')})
+}
+$('load').onclick=async()=>{
+  const button=$('load')
+  button.disabled=true
+  $('model').disabled=true
+  try{
+    if(session.ai) {
+      const ai=session.ai
+      session.ai=null
+      await ai.model.unload()
+    } else {
+      const ai=new LocalAssistant()
+      $('progress').textContent='Checking this device…'
+      await ai.load($('model').value,p=>$('progress').textContent='Loading model · '+p+'%')
+      session.stop()
+      session.ai=ai
+    }
+    $('progress').textContent=session.ai?'Local AI ready. Voice generation may require an additional download.':''
+  }catch(e){
+    $('progress').textContent=e.message.startsWith('Local AI needs')?e.message:'Couldn’t load this model. Check WebGPU, storage and your connection.'
+  }finally{
+    $('mode').textContent=session.ai?'Local AI':'Voice preview'
+    button.textContent=session.ai?'Return to preview':'Download and start local AI'
+    $('model').disabled=!!session.ai
+    button.disabled=false
+  }
+}
+window.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]'))return
+  if(e.key==='Escape'){keyboard(false);session.stop()}
+  if(e.key===' ' && e.target===document.body && !e.repeat){e.preventDefault();$('mic').click()}
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)session.stop()})
+window.addEventListener('pagehide',()=>session.stop())
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})

@@ -1,1 +1,95 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#09090c"><meta name="apple-mobile-web-app-capable" content="yes"><title>ADAM | Voice Lab</title><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"><script defer src="/app.js?v=5"></script></head><body><header><div class="brand"><span class="brandmark">A</span><div>ADAM<small>VOICE LAB / 05</small></div></div><span id="runtime">Demo mode</span><button id="settings">Settings</button></header><main><section class="hero"><div class="orb" id="orb" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><div class="core"></div><div class="wave"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div></div><p id="phase">STANDBY</p><h1>I'm here.</h1><p class="sub">What are we working on?</p><button class="mic" id="mic" aria-label="Start or stop microphone"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg></button><p class="fine" id="mic-hint" aria-live="polite">Tap Enable audio first</p><div class="audio-controls"><button id="audio-enable" type="button">Enable audio</button><span id="audio-status" role="status">Audio not enabled</span></div><div class="quick"><button data-prompt="Catch me up">Catch me up</button><button data-prompt="What should I do next?">Next move</button><button data-prompt="What are the wins and losses?">Wins &amp; losses</button><button data-prompt="Challenge my strategy">Challenge me</button></div></section><section class="mode"><div><strong id="mode-title">Interface test</strong><p id="mode-detail">Scripted replies only. No live business data or AI model connected.</p></div><button id="enable">Load local AI</button></section><section class="conversation"><div class="conversation-head"><span>CONVERSATION</span><span>ON THIS DEVICE</span></div><div id="messages" role="log" aria-live="polite"></div><p id="notice" role="status"></p><audio id="audio-player" controls hidden preload="none"></audio></section><section class="composer"><form id="form"><textarea id="message" rows="2" placeholder="Talk to ADAM..." aria-label="Message" maxlength="1600"></textarea><button id="send" type="submit">Send ↑</button></form><div class="controls"><label><input type="checkbox" id="voice" checked> Speak replies</label><label><input type="checkbox" id="handsfree" checked> Auto-send voice</label><label><input type="checkbox" id="conversation-mode" checked> Keep talking</label><button id="replay" type="button">Replay reply / test voice</button><button id="stop" type="button">Stop</button></div><p class="fine">Test data only · No paid API fallback · No cross-device sync yet</p></section></main><dialog id="panel"><div class="dialog-head"><h2>Settings</h2><button id="close">Close</button></div><p>This preview has no access to private business records. Do not enter confidential information. History is stored in this browser and is not encrypted by ADAM.</p><label class="block"><input type="checkbox" id="cloudspeech"> Allow browser speech recognition when local speech recognition is unavailable. Audio may be sent to your browser's speech provider.</label><label class="block">Voice engine<select id="output-method"><option value="local" selected>Natural AI voice (recommended)</option><option value="system">Device voice (fallback)</option></select></label><label class="block">Adam’s voice<select id="neural-voice"><option value="am_michael" selected>Michael · US English</option><option value="am_fenrir">Fenrir · US English</option><option value="am_onyx">Onyx · US English</option><option value="bm_george">George · British English</option><option value="bm_daniel">Daniel · British English</option><option value="bm_fable">Fable · British English</option></select></label><label class="block">Voice quality<select id="voice-quality"><option value="q8" selected>Balanced · smaller download</option><option value="fp32">Full precision · larger download</option></select></label><label class="block">Speaking pace<select id="voice-speed"><option value="0.9">Relaxed</option><option value="0.98" selected>Natural</option><option value="1.08">Brisk</option></select></label><button id="audition-voice" type="button">Preview selected voice</button><label class="block">Device voice<select id="voice-choice"><option value="">System default</option></select></label><p>Natural AI voices run locally after a one-time model download. Preview each voice with the same sample sentence; try full precision if the balanced voice sounds poor and your device has enough memory. Full precision uses more memory and may not improve every voice. Device voice is a fallback. Audio does not connect business intelligence.</p><label class="block">Microphone method<select id="speech-method"><option value="browser">Browser speech (fast)</option><option value="local">Local recording (Whisper fallback)</option></select></label><p>Local recording uses your microphone directly and downloads a speech model. First use may be slow. If browser listening stops, select Local recording and tap the microphone again. Keep ADAM open and unlocked during conversation.</p><label class="block">Local AI model<select id="model"><option value="Qwen2.5-0.5B-Instruct-q4f32_1-MLC">Lightweight · Qwen 0.5B</option><option value="Qwen2.5-1.5B-Instruct-q4f32_1-MLC">Larger · Qwen 1.5B</option></select></label><p>Local AI requires a compatible WebGPU browser and large downloads from third-party hosts. Use Wi-Fi and test data only. Inference is experimental, especially on phones.</p><div class="settings-actions"><button id="export">Export history</button><button id="clear">Clear history</button><button id="demo">Return to demo</button></div><p>On iPhone, open the HTTPS URL in Safari, tap Share and Add to Home Screen. If the mic is unavailable, use keyboard dictation.</p></dialog></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#050506">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>ADAM</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="history" viewBox="0 0 24 24"><path d="M3 4v5h5M3.4 9A9 9 0 1 1 3 15m9-8v5l3.5 2.2"/></symbol>
+    <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h9m5 0h4M3 17h4m5 0h9"/><circle cx="14.5" cy="7" r="2.5"/><circle cx="9.5" cy="17" r="2.5"/></symbol>
+    <symbol id="keys" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="3"/><path d="M5.5 9h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M5.5 12h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1m3.1 0h.1M8.5 15.3h7"/></symbol>
+    <symbol id="volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q5.8 6 0 12"/></symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+    <symbol id="microphone" viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10v1.5a7 7 0 0 0 14 0V10M12 19v3"/></symbol>
+    <symbol id="stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+  </svg>
+  <header>
+    <div class="brand"><img src="icon.svg" alt="">ADAM</div>
+    <nav>
+      <button id="log" aria-label="Conversation history" title="Conversation history"><svg><use href="#history"/></svg></button>
+      <button id="settings" aria-label="Settings" title="Settings"><svg><use href="#tune"/></svg></button>
+    </nav>
+  </header>
+  <main>
+    <div class="stage">
+      <canvas id="field" aria-hidden="true"></canvas>
+      <button id="orb" aria-label="Start conversation" tabindex="-1"></button>
+    </div>
+    <section id="caption" aria-live="polite" aria-atomic="true">
+      <h1 id="headline">Welcome back.</h1>
+      <p id="hint">Tap the mic to start a conversation</p>
+    </section>
+    <div id="dock">
+      <div id="controls">
+        <button id="type" aria-label="Type a message" title="Type a message"><svg><use href="#keys"/></svg></button>
+        <button id="mic" aria-label="Start conversation"><svg><use href="#microphone"/></svg></button>
+        <button id="sound" aria-label="Mute replies" title="Mute replies"><svg><use href="#volume"/></svg></button>
+        <button hidden id="end" title="End conversation" aria-label="End conversation"><svg><use href="#x"/></svg></button>
+      </div>
+      <form hidden id="composer">
+        <button type="button" id="dismiss" aria-label="Close keyboard"><svg><use href="#x"/></svg></button>
+        <input id="input" placeholder="Ask ADAM…" aria-label="Message" maxlength="1600" autocomplete="off" required>
+        <button id="send" aria-label="Send message"><svg><use href="#arrow"/></svg></button>
+      </form>
+    </div>
+    <div id="mode">Voice preview</div>
+  </main>
+  <dialog id="setup" aria-labelledby="setupTitle">
+    <div class="row"><h2 id="setupTitle">Talk to ADAM</h2><button data-close aria-label="Close"><svg><use href="#x"/></svg></button></div>
+    <p id="disclosure"></p>
+    <p>Try “Let's practice a sales call.” Use sample information only. No private records are connected.</p>
+    <button class="primary" id="allow">Continue</button>
+    <button class="wide" id="alternative">Change voice settings</button>
+  </dialog>
+  <dialog id="options" aria-labelledby="settingsTitle">
+    <div class="row"><h2 id="settingsTitle">Settings</h2><button data-close aria-label="Close"><svg><use href="#x"/></svg></button></div>
+    <p>Preview replies are scripted. Use sample information only. No live records or account are connected.</p>
+    <h3>Conversation</h3>
+    <label>Microphone<select id="method"><option value="local">On device · Whisper</option><option value="browser">Browser speech</option></select></label>
+    <p id="methodNote"></p>
+    <label>Hands-free follow-up<input id="follow" type="checkbox" checked></label>
+    <label>Interrupt by voice<input id="interrupt" type="checkbox" checked></label>
+    <label>Pause before sending<select id="pause"><option value="480">Short</option><option value="680" selected>Balanced</option><option value="1100">Long</option></select></label>
+    <h3>Voice</h3>
+    <label>Speaker<select id="voice"><option value="am_michael">Michael · US</option><option value="bm_george">George · UK</option><option value="am_onyx">Onyx · US</option><option value="am_fenrir">Fenrir · US</option><option value="bm_daniel">Daniel · UK</option><option value="bm_fable">Fable · UK</option><option value="system">Device voice</option></select></label>
+    <label id="deviceLabel">Device<select id="device"></select></label>
+    <label>Speaking pace<select id="pace"><option value="0.92">Relaxed</option><option value="1">Natural</option><option value="1.09">Brisk</option></select></label>
+    <button class="wide" id="audition">Preview voice</button>
+    <details>
+      <summary>Local AI and performance</summary>
+      <p>Generate original replies on this device with WebGPU. Experimental and fallible. Downloads hundreds of MB or more from third-party hosts. Use Wi-Fi.</p>
+      <label>Model<select id="model"><option value="Qwen2.5-0.5B-Instruct-q4f32_1-MLC">Qwen 0.5B</option><option value="Qwen2.5-1.5B-Instruct-q4f32_1-MLC">Qwen 1.5B</option></select></label>
+      <button class="wide" id="load">Download and start local AI</button>
+      <p id="progress" role="status"></p>
+      <p id="metrics">Timing will appear here after a spoken reply.</p>
+    </details>
+  </dialog>
+  <dialog id="transcript" aria-labelledby="logTitle">
+    <div class="row"><h2 id="logTitle">Conversation</h2><button data-close aria-label="Close"><svg><use href="#x"/></svg></button></div>
+    <p>Only this session. Reloading clears the conversation.</p>
+    <div id="turns"></div>
+    <button class="primary" id="replay">Replay last reply</button>
+    <div class="row"><button id="save">Export</button><button id="clear">Clear conversation</button></div>
+  </dialog>
+</body>
+</html>
