@@ -1,4 +1,4 @@
-const CACHE = 'adam-shell-6b'
+const CACHE = 'adam-shell-7-audio'
 const SHELL = [
   '/',
   '/index.html',
