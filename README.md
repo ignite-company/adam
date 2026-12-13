@@ -14,3 +14,6 @@ Tap Enable audio first (explicit browser audio activation). Hear the test phrase
 
 ## Voice Lab 04
 Natural AI voice is the default (consent required for download), with six male voice choices and a preview, adjustable speaking pace, and optional full-precision weights. Preferences are stored on device; microphone and audio permission still require user interaction. Device speech is the explicit fallback. First model download and latency depend on device; no paid API. No claim of identical quality to a hosted realtime voice model.
+
+## Voice Lab 05
+Kokoro's explicitly published browser bundle is imported directly from jsDelivr at the pinned version 1.2.1, avoiding the Node entry point and its filesystem shim. No server API, secrets, or paid speech service. Browser model loading and actual audio playback still require real-device validation.
